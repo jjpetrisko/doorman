@@ -1,0 +1,172 @@
+# Pushing a version tag (v1.2.3) builds the app, signs it with the Developer ID, has Apple
+# notarize it, and publishes it with the update feed that installed copies check daily.
+#
+# The build runs npm and Swift build tools, so it gets no secrets. Signing, notarizing and the
+# update feed run in a second job. Only the feed signing step receives the Sparkle key.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  UPDATE_BASE_URL: ${{ vars.UPDATE_BASE_URL }}
+
+jobs:
+  build:
+    if: vars.SPARKLE_PUBLIC_KEY != ''
+    runs-on: macos-26
+    steps:
+      - name: Check the update host
+        env:
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+        run: |
+          if [[ "$PRIVATE_REPO" == true && -z "$UPDATE_BASE_URL" ]]; then
+            echo "::error::Set UPDATE_BASE_URL to a tester-accessible HTTPS host. Private GitHub release URLs require authentication."
+            exit 1
+          fi
+          if [[ -n "$UPDATE_BASE_URL" && ! "$UPDATE_BASE_URL" =~ ^https://[a-zA-Z0-9.-]+(/[a-zA-Z0-9._/-]+)?$ ]]; then
+            echo "::error::Use an HTTPS URL without credentials or query parameters."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Test
+        run: |
+          pnpm --dir worker lint
+          pnpm --dir worker typecheck
+          pnpm --dir worker test
+          mac/test.sh
+
+      - name: Build
+        env:
+          TAG: ${{ github.ref_name }}
+          RELEASE_RUN: ${{ github.run_number }}
+          REPOSITORY: ${{ github.repository }}
+          UPDATE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+        run: |
+          : "${UPDATE_PUBLIC_KEY:?Set the repository variable SPARKLE_PUBLIC_KEY}"
+          # Build 3 was the first public release, signed locally.
+          export BUILD=$((RELEASE_RUN + 3))
+          export SOURCE_URL="https://github.com/$REPOSITORY/archive/refs/tags/$TAG.zip"
+          export VERSION="${TAG#v}"
+          export FEED_URL="https://github.com/$REPOSITORY/releases/latest/download/appcast.xml"
+          if [[ -n "$UPDATE_BASE_URL" ]]; then export FEED_URL="${UPDATE_BASE_URL%/}/appcast.xml"; fi
+          SIGN_IDENTITY=- mac/bundle.sh
+          ditto -c -k --keepParent mac/.build/Doorman.app "$RUNNER_TEMP/unsigned.zip"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned
+          path: ${{ runner.temp }}/unsigned.zip
+          retention-days: 7
+
+  release:
+    needs: build
+    runs-on: macos-26
+    # Holds the signing secrets; its required reviewer approves each release.
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: mac
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+          path: ${{ runner.temp }}
+
+      - name: Import the Developer ID certificate
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 900 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/id.p12"
+          security import "$RUNNER_TEMP/id.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/id.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain"
+
+      - name: Sign
+        env:
+          PROFILE: ${{ secrets.DEVELOPER_ID_PROFILE }}
+        run: |
+          export DOORMAN_PROFILE="$RUNNER_TEMP/Doorman.provisionprofile"
+          echo "${PROFILE:?Set DEVELOPER_ID_PROFILE}" | base64 --decode > "$DOORMAN_PROFILE"
+          ditto -x -k "$RUNNER_TEMP/unsigned.zip" "$RUNNER_TEMP/app"
+          identity=$(security find-identity -v -p codesigning | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')
+          mac/sign.sh "$RUNNER_TEMP/app/Doorman.app" "$identity"
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db"
+
+      - name: Notarize
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: |
+          echo "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
+          ditto -c -k --keepParent "$RUNNER_TEMP/app/Doorman.app" "$RUNNER_TEMP/submit.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/submit.zip" --wait \
+            --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
+          rm "$RUNNER_TEMP/notary.p8"
+          xcrun stapler staple "$RUNNER_TEMP/app/Doorman.app"
+          xcrun stapler validate "$RUNNER_TEMP/app/Doorman.app"
+          codesign --verify --strict --deep "$RUNNER_TEMP/app/Doorman.app"
+
+      # Sparkle's own tool at the version Package.resolved pins, which SwiftPM checks against
+      # Sparkle's published checksum.
+      - name: Resolve the pinned Sparkle tool and package Doorman
+        run: |
+          (cd mac && swift package --force-resolved-versions resolve)
+          test -x mac/.build/artifacts/sparkle/Sparkle/bin/generate_appcast
+          mkdir release
+          ditto -c -k --keepParent "$RUNNER_TEMP/app/Doorman.app" release/Doorman.zip
+
+      - name: Select the archive URL
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download"
+          if [[ -n "$UPDATE_BASE_URL" ]]; then base="${UPDATE_BASE_URL%/}"; fi
+          echo "DOWNLOAD_PREFIX=$base/$TAG/" >> "$GITHUB_ENV"
+
+      - name: Sign the update feed
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          echo "$SPARKLE_PRIVATE_KEY" | mac/.build/artifacts/sparkle/Sparkle/bin/generate_appcast \
+            --ed-key-file - \
+            --download-url-prefix "$DOWNLOAD_PREFIX" \
+            release
+
+      - name: Verify the packaged update
+        run: |
+          swift mac/scripts/verify-update.swift "$RUNNER_TEMP/app/Doorman.app" release \
+            "${DOWNLOAD_PREFIX}Doorman.zip"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" release/Doorman.zip release/appcast.xml --repo "$GITHUB_REPOSITORY" --generate-notes

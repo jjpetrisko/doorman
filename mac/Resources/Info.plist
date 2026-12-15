@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>io.github.jjpetrisko.doorman</string>
+    <key>CFBundleName</key><string>Doorman</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleExecutable</key><string>Doorman</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
+    <key>LSUIElement</key><true/>
+    <!-- Updates: daily, downloaded and installed without asking. The release build adds
+         SUFeedURL and SUPublicEDKey; without them the updater stays off. -->
+    <key>SUEnableAutomaticChecks</key><true/>
+    <key>SUAutomaticallyUpdate</key><true/>
+    <key>SUScheduledCheckInterval</key><integer>86400</integer>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Doorman asks Mail to save drafts, and Mail and Messages to send only what you allow.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Doorman shows your calendar to the agents you connect, and adds or changes events only as you allow.</string>
+    <key>NSContactsUsageDescription</key>
+    <string>Doorman shows names instead of phone numbers to the agents you connect.</string>
+</dict>
+</plist>

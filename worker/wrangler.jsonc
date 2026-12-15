@@ -1,0 +1,20 @@
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "doorman",
+    "main": "src/index.ts",
+    "compatibility_date": "2026-12-01",
+    "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+    "workers_dev": true,
+    "preview_urls": false,
+    "durable_objects": {
+        "bindings": [{ "name": "HUB", "class_name": "Hub" }],
+        "code_update_strategy": { "mode": "immediate" }
+    },
+    "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+    "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+    "ratelimits": [
+        { "name": "REGISTRATIONS", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+    ],
+    "vars": { "ORIGIN": "http://localhost:8787" },
+    "observability": { "enabled": true }
+}

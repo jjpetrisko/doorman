@@ -1,0 +1,20 @@
+[
+    { "type": "auth", "version": 1, "signature": "c2lnbmF0dXJl" },
+    { "type": "settings", "revision": 7, "settings": { "mail": true, "mailLevel": "draft", "messages": true, "messagesLevel": "read", "calendar": true, "calendarLevel": "read", "calendarRules": {}, "redaction": true, "mailApproval": true, "messagesApproval": true, "calendarApproval": true, "timeZone": "America/New_York", "paused": false, "cloudMail": false } },
+    { "type": "response", "id": "r1", "ok": true, "result": { "folders": [] } },
+    { "type": "response", "id": "r2", "ok": false, "error": "Mail isn’t set up on this Mac." },
+    { "type": "open_pairing" },
+    { "type": "pairing_decision", "id": "p1", "code": 42 },
+    { "type": "pairing_decision", "id": "p1", "code": null },
+    { "type": "sign_out_everything" },
+    {
+        "type": "add_key",
+        "id": "0b5e4a3c-1f2d-4e6a-9b8c-7d6e5f4a3b2c",
+        "name": "Hermes",
+        "hash": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"
+    },
+    { "type": "remove_agent", "id": "0b5e4a3c-1f2d-4e6a-9b8c-7d6e5f4a3b2c" },
+    { "type": "check_cloud_mail" },
+    { "type": "list_calendars", "id": "0b5e4a3c-1f2d-4e6a-9b8c-7d6e5f4a3b2c" },
+    { "type": "approval_decision", "id": "c-1", "send": true }
+]

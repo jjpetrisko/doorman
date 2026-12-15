@@ -1,0 +1,6 @@
+{
+    "name": "doorman",
+    "private": true,
+    "license": "GPL-3.0-only",
+    "packageManager": "pnpm@11.28.8"
+}

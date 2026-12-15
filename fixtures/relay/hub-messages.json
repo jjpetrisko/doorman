@@ -1,0 +1,87 @@
+[
+    { "type": "challenge", "nonce": "bm9uY2U" },
+    { "type": "ready", "cloudPasswordPresent": false },
+    { "type": "agent_removed", "id": "0b5e4a3c-1f2d-4e6a-9b8c-7d6e5f4a3b2c" },
+    { "type": "settings_applied", "revision": 7 },
+    {
+        "type": "request",
+        "id": "r1",
+        "op": "mail_search",
+        "args": { "query": "invoice", "limit": 20 },
+        "agentId": "a1",
+        "agent": "Claude"
+    },
+    {
+        "type": "pairing_request",
+        "id": "p1",
+        "clientName": "Claude",
+        "clientDomain": "claude.ai",
+        "redirectHost": "claude.ai",
+        "loopback": false,
+        "codes": [42, 17, 88]
+    },
+    { "type": "pairing_notice", "notice": "someone_else_tried" },
+    { "type": "key_added", "id": "0b5e4a3c-1f2d-4e6a-9b8c-7d6e5f4a3b2c" },
+    {
+        "type": "agents",
+        "agents": [
+            {
+                "id": "0b5e4a3c-1f2d-4e6a-9b8c-7d6e5f4a3b2c",
+                "name": "Hermes",
+                "kind": "key",
+                "detail": null,
+                "created": 1765700000000,
+                "lastActive": null
+            },
+            {
+                "id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+                "name": "Claude",
+                "kind": "signin",
+                "detail": "claude.ai",
+                "created": 1765700000000,
+                "lastActive": 1765703600000
+            }
+        ]
+    },
+    { "type": "hidden", "agent": "Claude" },
+    { "type": "cloud_mail", "address": "owner@icloud.com", "error": "iCloud refused the password." },
+    {
+        "type": "approval",
+        "expiresAt": 1797343200000,
+        "id": "c-1",
+        "agentId": "a1",
+        "agent": "Claude",
+        "email": {
+            "from": "owner@icloud.com",
+            "to": ["ana@example.com"],
+            "cc": [],
+            "bcc": ["bo@example.com"],
+            "subject": "Lunch",
+            "content": "Noon?",
+            "attachments": [],
+            "context": "Replying to “Plans” from ana@example.com",
+            "new_recipients": ["bo@example.com"]
+        }
+    },
+    {
+        "type": "approval",
+        "id": "c-2",
+        "agentId": "a1",
+        "agent": "Claude",
+        "event": {
+            "before": {
+                "title": "Dentist",
+                "calendar": "Home",
+                "start": "2026-12-15T09:00:00-05:00",
+                "end": "2026-12-15T10:00:00-05:00",
+                "all_day": false,
+                "location": "Main St"
+            },
+            "after": null
+        }
+    },
+    { "type": "approval_result", "id": "c-1", "status": "failed", "message": "iCloud refused the password." },
+    { "type": "cloud_check", "phase": "incoming" },
+    { "type": "calendars", "id": "q", "calendars": [] },
+    { "type": "activity", "op": "mail_read", "agent": "Claude" }
+]
